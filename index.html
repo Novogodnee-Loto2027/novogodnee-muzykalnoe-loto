@@ -1,16 +1,70 @@
+```html
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Новогоднее музыкальное лото — Макс</title><link rel="stylesheet" href="/style.css"></head>
-<body><main>
-<header><div class="eyebrow">НОВОГОДНЯЯ ВЕЧЕРИНКА</div><h1>Музыкальное лото</h1><p class="sub">Ведущий Макс · до 10 игроков</p></header>
-<section id="join" class="panel hidden"><h2>Присоединиться к игре</h2><input id="name" maxlength="24" placeholder="Твоё имя"><button id="joinBtn">Войти в игру</button><p id="joinError" class="muted"></p></section>
-<section id="host" class="panel"><div class="hostTop"><div><h2>Пульт ведущего</h2><p class="muted">Открой эту страницу на ноутбуке или телевизоре.</p></div><span class="pill">МАКС 🎙</span></div>
-<div class="hostControls"><button id="startBtn">Начать игру</button><button id="nextBtn" class="gold">Следующая песня ▶</button></div>
-<div class="now"><div class="muted">СЕЙЧАС ЗВУЧИТ</div><div id="currentSong" class="song">Пока тишина…</div><div class="muted">Фрагмент песни включайте через музыкальный проигрыватель на этом устройстве.</div></div>
-<div class="qrWrap"><div><h3>Гости подключаются здесь</h3><p class="muted">Откройте игру по адресу ноутбука в вашей Wi-Fi сети и покажите QR-код.</p><div id="hostUrl" class="url"></div></div><img id="qr" alt="QR-код подключения"></div>
-<h3>Игроки <span id="count" class="pill">0 / 10</span></h3><div id="players" class="players"></div>
-<button id="resetBtn" class="ghost">Сбросить игру</button></section>
-<section id="cardPanel" class="panel hidden"><h2 id="welcome"></h2><p class="muted">Отмечай песни, которые уже прозвучали.</p><div id="card" class="card"></div><p id="progress" class="muted"></p></section>
-<section class="panel"><h3>Реплики Макса</h3><p id="maxLine">«Ну что, народ, проверим, кто здесь главный музыкальный эксперт, а кто просто пришёл за оливье!»</p><button id="speakBtn" class="ghost">Макс, скажи вслух</button><p class="tiny muted">Демо-озвучка использует голос, доступный в браузере. Настоящий AI-голос и импровизация подключаются отдельно через защищённый серверный API.</p></section>
-<footer>С Новым годом! ✨</footer></main>
-<script src="/socket.io/socket.io.js"></script><script src="/app.js"></script></body></html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новогоднее музыкальное лото — Макс</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+
+<header>
+<div class="eyebrow">НОВОГОДНЯЯ ВЕЧЕРИНКА</div>
+<h1>Музыкальное лото</h1>
+<p class="sub">Ведущий Макс · до 10 игроков</p>
+</header>
+
+<section id="join" class="panel hidden">
+<h2>Присоединиться к игре</h2>
+<input id="name" maxlength="24" placeholder="Твоё имя">
+<button id="joinBtn">Войти в игру</button>
+<p id="joinError" class="muted"></p>
+</section>
+
+<section id="host" class="panel">
+<div class="hostTop">
+<div>
+<h2>Пульт ведущего</h2>
+<p class="muted">Открой эту страницу на ноутбуке или телевизоре.</p>
+</div>
+<span class="pill">МАКС 🎙</span>
+</div>
+
+<div class="hostControls">
+<button id="startBtn">Начать игру</button>
+<button id="nextBtn" class="gold">Следующая песня ▶</button>
+</div>
+
+<div class="now">
+<div class="muted">СЕЙЧАС ЗВУЧИТ</div>
+<div id="currentSong" class="song">Пока тишина…</div>
+<div class="muted">Макс объявляет песни, а плеер воспроизводит музыкальные фрагменты.</div>
+</div>
+
+<div class="qrWrap">
+<div>
+<h3>Гости подключаются здесь</h3>
+<p class="muted">Откройте игру по адресу ноутбука в вашей Wi-Fi сети и покажите QR-код.</p>
+<div id="hostUrl" class="url"></div>
+</div>
+<img id="qr" alt="QR-код подключения">
+</div>
+
+<h3>Игроки <span id="count" class="pill">0 / 10</span></h3>
+<div id="players" class="players"></div>
+<button id="resetBtn" class="ghost">Сбросить игру</button>
+</section>
+
+<section id="cardPanel" class="panel hidden">
+<h2 id="welcome"></h2>
+<p class="muted">Отмечай песни, которые уже прозвучали.</p>
+<div id="card" class="card"></div>
+<p id="progress" class="muted"></p>
+</section>
+
+<section class="panel" id="musicPanel">
+<h3>🎵 Музыкальный плеер Макса</h3>
+<p id="musicStatus">Музыка пока не загружена.</p>
+<audio id="audioPlayer
