@@ -1,183 +1,219 @@
+```javascript
+const socket = io();
+const $ = id => document.getElementById(id);
 
-const express = require("express");
-const http = require("http");
-const os = require("os");
-const QRCode = require("qrcode");
-const { Server } = require("socket.io");
+const params = new URLSearchParams(location.search);
+const isHost = !params.has("guest");
 
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
+let myCard = [];
+let myMarks = [];
+let myId = null;
 
-app.set("trust proxy", 1);
+const audio = $("audioPlayer");
+const musicStatus = $("musicStatus");
 
-app.use(express.static("public"));
-app.use("/tracks", express.static("tracks"));
+let musicTimer = null;
 
-const songs = [
-  "ABBA — Happy New Year", "Wham! — Last Christmas",
-  "Bobby Helms — Jingle Bell Rock", "Frank Sinatra — Let It Snow",
-  "Кино — Звезда по имени Солнце", "Руки Вверх! — Крошка моя",
-  "Иванушки International — Тополиный пух", "Земфира — Искала",
-  "Гости из будущего — Беги от меня", "t.A.T.u. — Нас не догонят",
-  "Shakira — Waka Waka", "Lady Gaga — Bad Romance",
-  "Каста — Вокруг шум", "Ёлка — Прованс",
-  "Maroon 5 — Moves Like Jagger", "Adele — Rolling in the Deep",
-  "The Weeknd — Blinding Lights", "Dua Lipa — Levitating",
-  "Harry Styles — As It Was", "Miley Cyrus — Flowers",
-  "Руки Вверх! — 18 мне уже", "Дискотека Авария — Новогодняя",
-  "Ленинград — Экспонат", "Zivert — Life",
-  "МакSим — Знаешь ли ты", "Мумий Тролль — Владивосток 2000",
-  "Король и Шут — Лесник", "Браво — Этот город",
-  "Queen — Don't Stop Me Now", "Bon Jovi — It's My Life",
-  "Britney Spears — Toxic", "OutKast — Hey Ya!",
-  "Pharrell Williams — Happy", "Ed Sheeran — Shape of You",
-  "Imagine Dragons — Believer", "Sia — Cheap Thrills",
-  "Ани Лорак — Солнце", "Полина Гагарина — Спектакль окончен",
-  "Моя Мишель — Зима в сердце", "Клава Кока — Покинула чат"
-];
+// Настройки ведущего
+if (!isHost) {
+  $("host").classList.add("hidden");
+  $("join").classList.remove("hidden");
+  $("musicPanel").classList.add("hidden");
+} else {
+  $("hostUrl").textContent = location.href;
+  $("qr").src = "/qr?host=" + encodeURIComponent(location.hostname);
+}
 
-const players = new Map();
-let deck = [];
-let current = null;
-let started = false;
+// Подключение игроков
+$("joinBtn").onclick = () => {
+  socket.emit("join", $("name").value);
+};
 
-function shuffle(a) {
-  const b = [...a];
-  for (let i = b.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [b[i], b[j]] = [b[j], b[i]];
+$("startBtn").onclick = () => {
+  socket.emit("start");
+};
+
+$("nextBtn").onclick = () => {
+  socket.emit("nextSong");
+};
+
+$("resetBtn").onclick = () => {
+  if (confirm("Сбросить текущую игру?")) {
+    socket.emit("reset");
   }
-  return b;
-}
+};
 
-function makeCard() {
-  return shuffle(songs).slice(0, 16);
-}
+socket.on("joinError", message => {
+  $("joinError").textContent = message;
+});
 
-function publicState() {
-  return {
-    players: [...players.values()].map(p => ({
-      id: p.id,
-      name: p.name,
-      marks: p.marks
-    })),
-    current,
-    started,
-    remaining: deck.length
-  };
-}
+socket.on("joined", data => {
+  myId = data.id;
+  myCard = data.card;
 
-function broadcast() {
-  io.emit("state", publicState());
-}
+  $("join").classList.add("hidden");
+  $("cardPanel").classList.remove("hidden");
 
-// QR-код для гостей с правильной публичной HTTPS-ссылкой
-app.get("/qr", async (req, res) => {
-  const protocol =
-    req.get("x-forwarded-proto") === "https" ? "https" : req.protocol;
+  $("welcome").textContent =
+    "Удачи, " + $("name").value + "! 🎄";
 
-  const url = `${protocol}://${req.get("host")}/?guest=1`;
+  drawCard();
+});
 
-  try {
-    const png = await QRCode.toBuffer(url, {
-      type: "png",
-      width: 300,
-      margin: 2
-    });
+// Состояние игры
+socket.on("state", state => {
+  $("count").textContent =
+    state.players.length + " / 10";
 
-    res.type("png").send(png);
-  } catch (e) {
-    console.error("Ошибка QR-кода:", e);
-    res.status(500).send("Не удалось создать QR-код");
+  $("players").innerHTML = state.players
+    .map(player =>
+      `<span class="player">${escapeHtml(player.name)} · ${player.marks.length}/16</span>`
+    )
+    .join("");
+
+  if (state.current) {
+    $("currentSong").textContent = state.current;
   }
 });
 
-io.on("connection", socket => {
-  socket.emit("state", publicState());
+// Новая песня
+socket.on("song", song => {
+  $("currentSong").textContent = song;
 
-  socket.on("join", name => {
-    name = String(name || "").trim().slice(0, 24);
+  const lines = [
+    `О, ${song}! Кто узнал с первых нот — тот явно тренировался в машине!`,
+    `Так, ${song} звучит! Не стесняемся, отмечаем. Оливье само себя не заслужит!`,
+    `Есть попадание: ${song}. Кто молчит — тот либо поёт про себя, либо не знает слов!`
+  ];
 
-    if (!name || players.size >= 10) {
-      return socket.emit(
-        "joinError",
-        "Нужно имя; максимум — 10 игроков."
-      );
-    }
+  $("maxLine").textContent =
+    "«" + lines[Math.floor(Math.random() * lines.length)] + "»";
 
-    const id = socket.id;
+  speak($("maxLine").textContent);
 
-    players.set(id, {
-      id,
-      name,
-      card: makeCard(),
-      marks: []
-    });
+  // Здесь будет автоматический запуск MP3,
+  // когда мы добавим музыкальные файлы.
+  stopMusic();
 
-    socket.emit("joined", {
-      id,
-      card: players.get(id).card
-    });
-
-    broadcast();
-  });
-
-  socket.on("mark", song => {
-    const p = players.get(socket.id);
-
-    if (!p || !songs.includes(song)) return;
-
-    p.marks = p.marks.includes(song)
-      ? p.marks.filter(x => x !== song)
-      : [...p.marks, song];
-
-    broadcast();
-  });
-
-  socket.on("start", () => {
-    if (!started) {
-      deck = shuffle(songs);
-      started = true;
-      current = null;
-      broadcast();
-    }
-  });
-
-  socket.on("nextSong", () => {
-    if (!started || !deck.length) return;
-
-    current = deck.pop();
-    io.emit("song", current);
-    broadcast();
-  });
-
-  socket.on("reset", () => {
-    players.clear();
-    deck = [];
-    current = null;
-    started = false;
-    io.emit("reset");
-    broadcast();
-  });
-
-  socket.on("disconnect", () => {
-    players.delete(socket.id);
-    broadcast();
-  });
+  if (isHost) {
+    musicStatus.textContent =
+      "Выбрана песня: " + song +
+      ". Музыкальный файл пока не подключён.";
+  }
 });
 
-const PORT = process.env.PORT || 3000;
+// Сброс игры
+socket.on("reset", () => {
+  stopMusic();
+  location.reload();
+});
 
-server.listen(PORT, "0.0.0.0", () => {
-  const ips = Object.values(os.networkInterfaces())
-    .flat()
-    .filter(x => x && x.family === "IPv4" && !x.internal)
-    .map(x => x.address);
+// Музыкальный плеер
+function stopMusic() {
+  if (musicTimer) {
+    clearTimeout(musicTimer);
+    musicTimer = null;
+  }
 
-  console.log(`Игра запущена: порт ${PORT}`);
-  console.log(
-    "Локальные адреса:",
-    ips.map(ip => `http://${ip}:${PORT}`).join(" | ")
+  if (audio) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+}
+
+function playMusic(file) {
+  if (!isHost || !audio || !file) return;
+
+  stopMusic();
+
+  audio.src = file;
+  audio.currentTime = 0;
+
+  audio.play()
+    .then(() => {
+      musicStatus.textContent = "🎵 Музыка играет!";
+
+      musicTimer = setTimeout(() => {
+        stopMusic();
+        musicStatus.textContent =
+          "Фрагмент песни завершён. Ждём следующую!";
+      }, 30000);
+    })
+    .catch(() => {
+      musicStatus.textContent =
+        "Не удалось запустить музыку. Проверьте аудиофайл.";
+    });
+}
+
+// Карточка игрока
+function drawCard() {
+  $("card").innerHTML = myCard
+    .map(song =>
+      `<button class="tile ${myMarks.includes(song) ? "marked" : ""}" data-song="${encodeURIComponent(song)}">${escapeHtml(song)}</button>`
+    )
+    .join("");
+
+  document.querySelectorAll(".tile").forEach(button => {
+    button.onclick = () => {
+      const song = decodeURIComponent(button.dataset.song);
+
+      myMarks = myMarks.includes(song)
+        ? myMarks.filter(item => item !== song)
+        : [...myMarks, song];
+
+      socket.emit("mark", song);
+
+      drawCard();
+
+      $("progress").textContent =
+        `Отмечено: ${myMarks.length} из 16`;
+
+      if (myMarks.length === 16) {
+        $("maxLine").textContent =
+          "«Полная карточка! Вот это музыкальная память. Остальным срочно догонять!»";
+
+        speak($("maxLine").textContent);
+      }
+    };
+  });
+}
+
+// Голос Макса
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "ru-RU";
+  utterance.rate = 1.02;
+
+  const voices = speechSynthesis.getVoices();
+
+  const voice = voices.find(item =>
+    item.lang.startsWith("ru") &&
+    /male|муж/i.test(item.name)
   );
-});
+
+  if (voice) utterance.voice = voice;
+
+  speechSynthesis.speak(utterance);
+}
+
+$("speakBtn").onclick = () => {
+  speak($("maxLine").textContent);
+};
+
+// Защита текста
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+```
+
+    
